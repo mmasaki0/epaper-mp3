@@ -17,7 +17,8 @@ uint8_t rotaryBPin = 25;
 static TaskHandle_t taskHandleInput = NULL;
 
 menuNode root = menuNode("root");
-menuNode* menuCurrentNode = &root;
+menuNode* menuNodeCurrent = &root;
+menuNode* menuNodeFocused;
 
 void taskInput(void* param) {
 	size_t buttonOneTick = 0;
@@ -33,7 +34,10 @@ void taskInput(void* param) {
 	int rotaryACurr;
 	int rotaryBCurr;
 
+    size_t displaySendTick = 0;
+
 	int debounceDelay = 50;
+    int displaySendDelay = 500;
 
 	while(true) {
 		//button 1
@@ -67,15 +71,30 @@ void taskInput(void* param) {
 
 			if(!rotaryACurr && (rotaryACurr != rotaryAPrev)) {
 				if(rotaryBCurr) {
-				Serial.println("rotary cw");
+				    Serial.println("rotary cw");
+                    if(menuNodeFocused->next != nullptr) {
+                        menuNodeFocused = menuNodeFocused->next;
+                        rotaryTick = xTaskGetTickCount();
+                    }
 				} else if(!rotaryBCurr) {
-				Serial.println("rotary ccw");
+                    Serial.println("rotary ccw");
+                    if(menuNodeFocused->previous != nullptr) {
+                        menuNodeFocused = menuNodeFocused->previous;
+                        rotaryTick = xTaskGetTickCount();
+                    }
+				    
 				}
-				rotaryTick = xTaskGetTickCount();
+				
 			}
 
 			rotaryAPrev = rotaryACurr;
 		}
+
+        if(xTaskGetTickCount() >= displaySendTick + displaySendDelay && rotaryTick > displaySendTick) {
+            char msg[16] = "MENU:PARTIAL";
+            xQueueSend(queueDisplay, msg, 0);
+            displaySendTick = xTaskGetTickCount();
+        }
 
 		vTaskDelay(pdMS_TO_TICKS(1));
 	}
@@ -101,11 +120,9 @@ void setup() {
     root.addChild("albums");
     root.addChild("songs");
     root.addChild("playlists");
-
     root.addChild("settings");
 
-    Serial.println(root.title.data());
-    Serial.println(root.children[0]->title.data());
+    menuNodeFocused = root.child;
 
     char msg[16] = "MENU:FULL";
     xQueueSend(queueDisplay, msg, 0);

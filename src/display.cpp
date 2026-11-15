@@ -20,14 +20,39 @@ void taskDisplay(void *param) {
             
             // menu full screen
             if(strncmp(msg, "MENU:FULL", 9) == 0) {
-                // Serial.println(menuCurrentNode->title.size());
+                // Serial.println(menuNodeCurrent->title.size());
                 display.firstPage();
                 do {
                     display.fillScreen(colorBack);
-                    // display.setCursor(10,100);
-                    // display.println(menuCurrentNode->title.data());
-                    for(int i = 0; i < menuCurrentNode->children.size(); i++) {
-                        u8g2.drawUTF8(10, 16 + i * 16, menuCurrentNode->children.at(i)->title.data());
+
+                    menuNode* current = menuNodeCurrent->child;
+                    int i = 0;
+                    while(current != nullptr) {
+                        u8g2.drawUTF8(10, 10+ i*16, current->title.data());
+                        if(current == menuNodeFocused) {
+                            u8g2.drawUTF8(0, 10+i*16, ">");
+                        }
+                        current = current->next;
+                        i++;
+                    }
+                    
+                } while(display.nextPage());
+            } else if(strncmp(msg, "MENU:PARTIAL", 13) == 0) {
+                // Serial.println(menuNodeCurrent->title.size());
+                display.setPartialWindow(0, 0, display.width(), display.height());
+                display.firstPage();
+                do {
+                    display.fillScreen(colorBack);
+
+                    menuNode* current = menuNodeCurrent->child;
+                    int i = 0;
+                    while(current != nullptr) {
+                        u8g2.drawUTF8(10, 10+ i*16, current->title.data());
+                        if(current == menuNodeFocused) {
+                            u8g2.drawUTF8(0, 10+i*16, ">");
+                        }
+                        current = current->next;
+                        i++;
                     }
                     
                 } while(display.nextPage());

@@ -5,14 +5,29 @@
 
 struct menuNode {
     menuNode* parent = nullptr;
-    std::vector<menuNode*> children;
+    menuNode* child = nullptr;
+    menuNode* previous = nullptr;
+    menuNode* next = nullptr;
     std::vector<char> title;
     void (*action)() = nullptr;
 
     void addChild(const char* t) {
-        auto child = new menuNode(t);
-        child->parent = this;
-        children.push_back(child);
+        menuNode* newChild = new menuNode(t);
+        newChild->parent = this;
+
+        if(child == nullptr) {
+            //does not have child
+            child = newChild;
+        } else {
+            menuNode* current = child;
+            while(current->next != nullptr) {
+                current = current->next;
+            }
+
+            current->next = newChild;
+            newChild->previous = current;
+        }
+        
     }
 
     menuNode(const char* t) {
@@ -21,4 +36,5 @@ struct menuNode {
     }
 };
 
-extern menuNode* menuCurrentNode;
+extern menuNode* menuNodeCurrent;
+extern menuNode* menuNodeFocused;
