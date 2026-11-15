@@ -6,16 +6,19 @@
 struct menuNode {
     menuNode* parent = nullptr;
     std::vector<menuNode*> children;
-    std::string title;
+    std::vector<char> title;
     void (*action)() = nullptr;
 
-    void addChild(std::string t) {
+    void addChild(const char* t) {
         auto child = new menuNode(t);
         child->parent = this;
         children.push_back(child);
     }
 
-    menuNode(std::string t) {
-        title = t;
+    menuNode(const char* t) {
+        title.assign(t, t + strlen(t));
+        title.push_back('\0');
     }
 };
+
+extern menuNode* menuCurrentNode;
