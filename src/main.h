@@ -34,7 +34,13 @@ struct menuNode {
         title.assign(t, t + strlen(t));
         title.push_back('\0');
     }
+
+    menuNode(const char* t, menuNode* par) {
+        title.assign(t, t + strlen(t));
+        title.push_back('\0');
+        parent = par;
+    }
 };
 
-extern menuNode* menuNodeCurrent;
-extern menuNode* menuNodeFocused;
+extern std::vector<menuNode*> menuVisibleNodes;
+extern uint8_t menuFocusedIndex;

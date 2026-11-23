@@ -25,15 +25,12 @@ void taskDisplay(void *param) {
                 do {
                     display.fillScreen(colorBack);
 
-                    menuNode* current = menuNodeCurrent->child;
-                    int i = 0;
-                    while(current != nullptr) {
-                        u8g2.drawUTF8(10, 10+ i*16, current->title.data());
-                        if(current == menuNodeFocused) {
-                            u8g2.drawUTF8(0, 10+i*16, ">");
+                    for(int i = 0; i < menuVisibleNodes.size(); i++) {
+                        menuNode* current = menuVisibleNodes.at(i);
+                        u8g2.drawUTF8(16, 32+ i*24, current->title.data());
+                        if(i == menuFocusedIndex) {
+                            u8g2.drawUTF8(0, 32+i*24, ">");
                         }
-                        current = current->next;
-                        i++;
                     }
                     
                 } while(display.nextPage());
@@ -44,15 +41,12 @@ void taskDisplay(void *param) {
                 do {
                     display.fillScreen(colorBack);
 
-                    menuNode* current = menuNodeCurrent->child;
-                    int i = 0;
-                    while(current != nullptr) {
-                        u8g2.drawUTF8(10, 10+ i*16, current->title.data());
-                        if(current == menuNodeFocused) {
-                            u8g2.drawUTF8(0, 10+i*16, ">");
+                    for(int i = 0; i < menuVisibleNodes.size(); i++) {
+                        menuNode* current = menuVisibleNodes.at(i);
+                        u8g2.drawUTF8(16, 32+ i*24, current->title.data());
+                        if(i == menuFocusedIndex) {
+                            u8g2.drawUTF8(0, 32+i*24, ">");
                         }
-                        current = current->next;
-                        i++;
                     }
                     
                 } while(display.nextPage());
