@@ -19,6 +19,7 @@ uint8_t SDselect = 4;
 static TaskHandle_t taskHandleInput = NULL;
 
 menuNode root = menuNode("root");
+menuNode lib = menuNode("library");
 menuNode* menuNodeCurrent = &root;
 
 menuNode menuNodeTop = menuNode("↑");
@@ -53,31 +54,32 @@ void setVisibleNodes() {
 	Serial.println(skipCount);
 
 	for(int i = 0; i < 16; i++) {
+		if(!top) break;
 		if(i == 0 && menuNodePage > 0) {
 			// add top button
 			menuVisibleNodes.push_back(&menuNodeTop);
 		} else if(i == 15 && top != nullptr && top->next != nullptr) {
 			// add bottom button
 			menuVisibleNodes.push_back(&menuNodeBottom);
-		} else if(top != nullptr) {
+		} else {
 			menuVisibleNodes.push_back(top);
 			top = top->next;
-		}
-
-		if(top->next == nullptr) {
-			break;
 		}
 	}
 	
 }
 
-void libraryScan(const std::string path, int depth = 0) {
+void libraryScan(const std::string path, int depth = 0, menuNode* node = &lib) {
     File dir = SD.open(path.c_str());
     File next = dir.openNextFile();
     while(next) {
 
         if(next.isDirectory()) {
-            if(depth < 3) {libraryScan(static_cast<std::string>(next.path()), depth + 1);}
+            if(depth < 3) {
+				menuNode* nextNode = new menuNode(next.name());
+				node->addChild(nextNode);
+				libraryScan(static_cast<std::string>(next.path()), depth + 1, nextNode);
+			}
         } else {
             std::string name = next.name();
             size_t len = name.length();
@@ -87,7 +89,11 @@ void libraryScan(const std::string path, int depth = 0) {
                     extension[i] = std::tolower(extension[i]);
                 }
                 if(extension == ".mp3") {
-                    libraryPaths.push_back(next.path());
+					menuNode* song = new menuNode(name.c_str());
+					song->setPath(next.path());
+					node->addChild(song);
+					
+                    // libraryPaths.push_back(next.path());
                     Serial.println(next.path());
                 }
             }
@@ -116,7 +122,7 @@ void taskInput(void* param) {
     size_t displaySendTick = 0;
 
 	int debounceDelay = 50;
-    int displaySendDelay = 400;
+    int displaySendDelay = 600;
 
 	while(true) {
 		//button 1
@@ -125,6 +131,13 @@ void taskInput(void* param) {
 			if(!buttonOneCurr && (buttonOneCurr != buttonOnePrev)) {
 				//button 1 pressed
 				Serial.println("button 1 pressed");
+				if(menuNodeCurrent->parent) {
+					menuNodeCurrent = menuNodeCurrent->parent;
+					menuFocusedIndex = 0;
+					setVisibleNodes();
+					char msg[16] = "MENU:PARTIAL";
+            		xQueueSend(queueDisplay, msg, 0);
+				}
 				buttonOneTick = xTaskGetTickCount();
 				
 			}
@@ -141,7 +154,7 @@ void taskInput(void* param) {
 					menuNodePage++;
 					menuFocusedIndex = 0;
 					setVisibleNodes();
-					char msg[16] = "MENU:PARTIAL";
+					char msg[16] = "MENU:FULL";
             		xQueueSend(queueDisplay, msg, 0);
 				} else if(menuVisibleNodes.at(menuFocusedIndex) == &menuNodeTop) {
 					menuNodePage--;
@@ -149,6 +162,14 @@ void taskInput(void* param) {
 					setVisibleNodes();
 					char msg[16] = "MENU:PARTIAL";
             		xQueueSend(queueDisplay, msg, 0);
+				} else if(menuVisibleNodes.at(menuFocusedIndex)->type == menuButton && menuVisibleNodes.at(menuFocusedIndex)->child){
+					menuNodeCurrent = menuVisibleNodes.at(menuFocusedIndex);
+					menuFocusedIndex = 0;
+					setVisibleNodes();
+					char msg[16] = "MENU:PARTIAL";
+            		xQueueSend(queueDisplay, msg, 0);
+				} else if(menuVisibleNodes.at(menuFocusedIndex)->type == menuSong) {
+					Serial.print("play "); Serial.println(menuVisibleNodes.at(menuFocusedIndex)->path.data());
 				}
 
 				buttonTwoTick = xTaskGetTickCount();
@@ -210,32 +231,19 @@ void setup() {
 	pinMode(rotaryBPin, INPUT_PULLUP);
     xTaskCreatePinnedToCore(taskInput, "taskInput", 1024*3, NULL, 12, &taskHandleInput, 0);
 
-    root.addChild("artists");
-    root.addChild("albums");
-    root.addChild("songs");
+    root.addChild(&lib);
     root.addChild("playlists");
     root.addChild("settings");
-	root.addChild("test 1");
-	root.addChild("test 2");
-	root.addChild("test 3");
-	root.addChild("test 4");
-	root.addChild("test 5");
-	root.addChild("test 6");
-	root.addChild("test 7");
-	root.addChild("test 8");
-	root.addChild("test 9");
-	root.addChild("test 10");
-	root.addChild("test 11");
-	root.addChild("test 12");
-	root.addChild("test 13");
-	root.addChild("test 14");
-	root.addChild("test 15");
-	root.addChild("test 16");
-	root.addChild("test 17");
-	root.addChild("test 18");
-	root.addChild("test 19");
 
-	menuNodePage=1;
+
+	menuNode* test1 = new menuNode("test1");
+	root.addChild(test1);
+	root.addChild("bob");
+	test1->addChild("test1-1");
+	test1->addChild("test1-2");
+	test1->addChild("test1-3");
+	test1->addChild("test1-4");
+
 
 	setVisibleNodes();
 
@@ -243,6 +251,8 @@ void setup() {
 		Serial.println("Error during SD.");
 		return;
 	}
+
+	libraryScan("/lib");
 
     char msg[16] = "MENU:FULL";
     xQueueSend(queueDisplay, msg, 0);

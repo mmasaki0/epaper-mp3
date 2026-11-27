@@ -21,6 +21,7 @@ void taskDisplay(void *param) {
             // menu full screen
             if(strncmp(msg, "MENU:FULL", 9) == 0) {
                 // Serial.println(menuNodeCurrent->title.size());
+                display.setFullWindow();
                 display.firstPage();
                 do {
                     display.fillScreen(colorBack);
