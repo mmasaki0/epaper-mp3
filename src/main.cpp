@@ -8,6 +8,7 @@
 
 #include "main.h"
 #include "display.h"
+#include "player.h"
 
 uint8_t buttonOnePin = 34;
 uint8_t buttonTwoPin = 39;
@@ -218,6 +219,7 @@ void taskInput(void* param) {
 
 void setup() {
     Serial.begin(115200);
+	AudioToolsLogger.begin(Serial, AudioToolsLogLevel::Info);
     SPI.begin(5, 21, 19, 4);
 
     //display 
@@ -252,7 +254,11 @@ void setup() {
 		return;
 	}
 
+	setupPlayer();
+
 	libraryScan("/lib");
+
+	file = SD.open("/lib/BTS/ARIRANG/2.0.mp3", FILE_READ);
 
     char msg[16] = "MENU:FULL";
     xQueueSend(queueDisplay, msg, 0);

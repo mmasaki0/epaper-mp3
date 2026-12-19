@@ -60,8 +60,9 @@ void taskDisplay(void *param) {
 }
 
 void setupDisplay() {
-    xTaskCreatePinnedToCore(taskDisplay, "taskDisplay", 1024*3, NULL, 1, &taskHandleDisplay, 1);
     queueDisplay = xQueueCreate(4, 16);
+    xTaskCreatePinnedToCore(taskDisplay, "taskDisplay", 1024*3, NULL, 1, &taskHandleDisplay, 1);
+    
 
     display.init(115200);
     display.setRotation(2);
