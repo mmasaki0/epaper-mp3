@@ -1,4 +1,4 @@
 #pragma once
 
 void setupPlayer();
-extern File file;
+extern File playingFile;

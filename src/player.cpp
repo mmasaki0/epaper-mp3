@@ -4,8 +4,9 @@
 #include "AudioTools/AudioCodecs/CodecMP3Helix.h"
 #include "AudioTools/Communication/A2DPStream.h"
 #include "AudioTools/CoreAudio/ResampleStream.h"
+#include "esp_avrc_api.h"
 
-File file;
+File playingFile;
 
 Pipeline pipeline;
 const int bufferProcessedSize = 1024 * 16;
@@ -15,9 +16,13 @@ MP3DecoderHelix helix;
 EncodedAudioStream decoder(&helix);
 ResampleStream resampler;
 BluetoothA2DPSource a2dp_source;
-StreamCopy copySongToPipeline(pipeline, file, 1024*6);
+StreamCopy copySongToPipeline(pipeline, playingFile, 1024*6);
 
 static TaskHandle_t taskHandleAudio = NULL;
+static TaskHandle_t taskHandleAudioControl = NULL;
+
+
+SemaphoreHandle_t mutexCurrentFile;
 
 int32_t a2dpAudioCallback(uint8_t* data, int32_t size) {
     if(streamProcessed.available() == 0) {
@@ -39,7 +44,7 @@ IRAM_ATTR void taskAudio(void *param) {
     while(1) {
         // if(playing) {
             // if(xSemaphoreTake(mutexCurrentFile, portMAX_DELAY) == pdTRUE) {
-            if(file) {
+            if(playingFile) {
                 copySongToPipeline.copy();
             }
                 
@@ -52,7 +57,11 @@ IRAM_ATTR void taskAudio(void *param) {
     vTaskDelete(NULL);
 }
 
+
+
 void setupPlayer() {
+    mutexCurrentFile = xSemaphoreCreateMutex();
+
     xTaskCreatePinnedToCore(taskAudio, "taskAudio", 1024*8, NULL, 15, &taskHandleAudio, 1);
    
     auto rcfg = resampler.defaultConfig();
@@ -68,11 +77,13 @@ void setupPlayer() {
     pipeline.setOutput(streamProcessed);
     pipeline.begin();
     
-    a2dp_source.set_auto_reconnect(true);
+    // a2dp_source.set_auto_reconnect(true);
+    a2dp_source.set_volume(64);
     a2dp_source.set_data_callback(a2dpAudioCallback);
     // a2dp_source.set_avrc_passthru_command_callback(avrcCallback);
         
-    a2dp_source.start("hachiware - Find My");
+    // a2dp_source.start("hachiware - Find My");
+    a2dp_source.start("SRS-X11");
 
     while(!a2dp_source.is_connected()) {
         Serial.print(".");

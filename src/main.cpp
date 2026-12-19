@@ -109,16 +109,18 @@ void libraryScan(const std::string path, int depth = 0, menuNode* node = &lib) {
 void taskInput(void* param) {
 	size_t buttonOneTick = 0;
 	int buttonOneCurr;
-	int buttonOnePrev;
+	int buttonOnePrev = 1;
 
 	size_t buttonTwoTick = 0;
 	int buttonTwoCurr;
-	int buttonTwoPrev;
+	int buttonTwoPrev = 1;
 
 	size_t rotaryTick = 0;
-	int rotaryAPrev;
+	int rotaryAPrev = 1;
+	int rotaryBPrev = 1;
 	int rotaryACurr;
 	int rotaryBCurr;
+	int rotaryInitDirection = 0;
 
     size_t displaySendTick = 0;
 
@@ -129,7 +131,7 @@ void taskInput(void* param) {
 		//button 1
 		if(xTaskGetTickCount() >= buttonOneTick + debounceDelay) {
 			buttonOneCurr = digitalRead(buttonOnePin);
-			if(!buttonOneCurr && (buttonOneCurr != buttonOnePrev)) {
+			if(buttonOneCurr && (buttonOneCurr != buttonOnePrev)) {
 				//button 1 pressed
 				Serial.println("button 1 pressed");
 				if(menuNodeCurrent->parent) {
@@ -148,7 +150,7 @@ void taskInput(void* param) {
 		//button 2
 		if(xTaskGetTickCount() >= buttonTwoTick + debounceDelay) {
 			buttonTwoCurr = digitalRead(buttonTwoPin);
-			if(!buttonTwoCurr && (buttonTwoCurr != buttonTwoPrev)) {
+			if(buttonTwoCurr && (buttonTwoCurr != buttonTwoPrev)) {
 				//button 1 pressed
 				Serial.println("button 2 pressed");
 				if(menuVisibleNodes.at(menuFocusedIndex) == &menuNodeBottom) {
@@ -171,6 +173,8 @@ void taskInput(void* param) {
             		xQueueSend(queueDisplay, msg, 0);
 				} else if(menuVisibleNodes.at(menuFocusedIndex)->type == menuSong) {
 					Serial.print("play "); Serial.println(menuVisibleNodes.at(menuFocusedIndex)->path.data());
+					if(playingFile) playingFile.close();
+					playingFile = SD.open(menuVisibleNodes.at(menuFocusedIndex)->path.data());
 				}
 
 				buttonTwoTick = xTaskGetTickCount();
@@ -184,14 +188,25 @@ void taskInput(void* param) {
 			rotaryACurr = digitalRead(rotaryAPin);
 			rotaryBCurr = digitalRead(rotaryBPin);
 
+			// set initial rotation direction to verify later
 			if(!rotaryACurr && (rotaryACurr != rotaryAPrev)) {
 				if(rotaryBCurr) {
+				    // Serial.println("rotary cw");
+                    rotaryInitDirection = 1;
+				} else if(!rotaryBCurr) {
+                    // Serial.println("rotary ccw");
+                    rotaryInitDirection = 0;
+				    
+				}
+			// only rotate when rotary reaches next step
+			} else if(rotaryACurr && (rotaryACurr == rotaryBCurr)) {
+				if(rotaryBCurr != rotaryBPrev && rotaryInitDirection) {
 				    // Serial.println("rotary cw");
                     if(menuFocusedIndex != menuVisibleNodes.size() - 1) {
                         menuFocusedIndex++;
                         rotaryTick = xTaskGetTickCount();
                     }
-				} else if(!rotaryBCurr) {
+				} else if(rotaryACurr != rotaryAPrev && !rotaryInitDirection) {
                     // Serial.println("rotary ccw");
                     if(menuFocusedIndex != 0) {
                         menuFocusedIndex--;
@@ -202,7 +217,26 @@ void taskInput(void* param) {
 				
 			}
 
+			// if(!rotaryACurr && (rotaryACurr != rotaryAPrev)) {
+			// 	if(rotaryBCurr) {
+			// 	    // Serial.println("rotary cw");
+            //         if(menuFocusedIndex != menuVisibleNodes.size() - 1) {
+            //             menuFocusedIndex++;
+            //             rotaryTick = xTaskGetTickCount();
+            //         }
+			// 	} else if(!rotaryBCurr) {
+            //         // Serial.println("rotary ccw");
+            //         if(menuFocusedIndex != 0) {
+            //             menuFocusedIndex--;
+            //             rotaryTick = xTaskGetTickCount();
+            //         }
+				    
+			// 	}
+				
+			// }
+
 			rotaryAPrev = rotaryACurr;
+			rotaryBPrev = rotaryBCurr;
 		}
 
         // only update screen if displaySendDelay amount of time passed and rotary spun since last update
@@ -238,15 +272,6 @@ void setup() {
     root.addChild("settings");
 
 
-	menuNode* test1 = new menuNode("test1");
-	root.addChild(test1);
-	root.addChild("bob");
-	test1->addChild("test1-1");
-	test1->addChild("test1-2");
-	test1->addChild("test1-3");
-	test1->addChild("test1-4");
-
-
 	setVisibleNodes();
 
 	if(!SD.begin(SDselect)) {
@@ -258,7 +283,7 @@ void setup() {
 
 	libraryScan("/lib");
 
-	file = SD.open("/lib/BTS/ARIRANG/2.0.mp3", FILE_READ);
+	// playingFile = SD.open("/lib/BTS/ARIRANG/2.0.mp3", FILE_READ);
 
     char msg[16] = "MENU:FULL";
     xQueueSend(queueDisplay, msg, 0);
