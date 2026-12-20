@@ -14,6 +14,9 @@ static TaskHandle_t taskHandleDisplay = NULL;
 QueueHandle_t queueDisplay;
 
 void taskDisplay(void *param) {
+    uint8_t refreshCounter = 0;
+    TickType_t refreshTick = 0;
+
     while(1) {
         char msg[16];
         if(xQueueReceive(queueDisplay, (void*)&msg, 0) == pdTRUE) {
@@ -32,9 +35,11 @@ void taskDisplay(void *param) {
                         if(i == menuFocusedIndex) {
                             u8g2.drawUTF8(0, 32+i*24, ">");
                         }
-                    }
-                    
+                    }          
                 } while(display.nextPage());
+
+                refreshCounter = 0;
+                refreshTick = xTaskGetTickCount();
             } else if(strncmp(msg, "MENU:PARTIAL", 13) == 0) {
                 // Serial.println(menuNodeCurrent->title.size());
                 display.setPartialWindow(0, 0, display.width(), display.height());
@@ -51,6 +56,18 @@ void taskDisplay(void *param) {
                     }
                     
                 } while(display.nextPage());
+
+                refreshCounter++;
+                refreshTick = xTaskGetTickCount();
+            }
+        } else {
+            if(refreshCounter >= 20 && xTaskGetTickCount() > refreshTick + 5000) {
+                // more than 20 previous refreshes and in downtime
+                display.setFullWindow();
+                display.refresh();
+                
+                refreshCounter = 0;
+                refreshTick = xTaskGetTickCount();
             }
         }
 

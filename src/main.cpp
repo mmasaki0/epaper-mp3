@@ -19,6 +19,8 @@ uint8_t SDselect = 4;
 
 static TaskHandle_t taskHandleInput = NULL;
 
+uint8_t displayScreen = 0; // 0 == menu, 1 == player
+
 menuNode root = menuNode("root");
 menuNode lib = menuNode("library");
 menuNode* menuNodeCurrent = &root;
@@ -107,52 +109,72 @@ void libraryScan(const std::string path, int depth = 0, menuNode* node = &lib) {
 }
 
 void taskInput(void* param) {
-	size_t buttonOneTick = 0;
-	int buttonOneCurr;
+	TickType_t buttonOneDownTick = 0;
+	TickType_t buttonOneUpTick = 0;
+	int buttonOneCurr = 1;
 	int buttonOnePrev = 1;
 
-	size_t buttonTwoTick = 0;
-	int buttonTwoCurr;
+	TickType_t buttonTwoDownTick = 0;
+	TickType_t buttonTwoUpTick = 0;
+	int buttonTwoCurr = 1;
 	int buttonTwoPrev = 1;
 
-	size_t rotaryTick = 0;
+	TickType_t rotaryTick = 0;
 	int rotaryAPrev = 1;
 	int rotaryBPrev = 1;
-	int rotaryACurr;
-	int rotaryBCurr;
+	int rotaryACurr = 1;
+	int rotaryBCurr = 1;
 	int rotaryInitDirection = 0;
 
-    size_t displaySendTick = 0;
+    TickType_t displaySendTick = 0;
 
 	int debounceDelay = 50;
     int displaySendDelay = 600;
 
 	while(true) {
 		//button 1
-		if(xTaskGetTickCount() >= buttonOneTick + debounceDelay) {
+		if(xTaskGetTickCount() >= buttonOneUpTick + debounceDelay) {
 			buttonOneCurr = digitalRead(buttonOnePin);
-			if(buttonOneCurr && (buttonOneCurr != buttonOnePrev)) {
-				//button 1 pressed
-				Serial.println("button 1 pressed");
-				if(menuNodeCurrent->parent) {
-					menuNodeCurrent = menuNodeCurrent->parent;
-					menuFocusedIndex = 0;
-					setVisibleNodes();
-					char msg[16] = "MENU:PARTIAL";
-            		xQueueSend(queueDisplay, msg, 0);
+			if(!buttonOneCurr && (buttonOneCurr != buttonOnePrev)) {
+				//button 1 down
+				buttonOneDownTick = xTaskGetTickCount();
+			} else if(buttonOneCurr && (buttonOneCurr != buttonOnePrev)) {
+				//button 1 up
+				buttonOneUpTick = xTaskGetTickCount();
+				size_t heldTicks = buttonOneUpTick - buttonOneDownTick;
+				Serial.print("button 1 pressed, held for "); Serial.println(pdTICKS_TO_MS(heldTicks));
+				
+				if(heldTicks < 1000) {
+					if(menuNodeCurrent->parent) {
+						menuNodeCurrent = menuNodeCurrent->parent;
+						menuFocusedIndex = 0;
+						setVisibleNodes();
+						char msg[16] = "MENU:PARTIAL";
+						xQueueSend(queueDisplay, msg, 0);
+					}
+				} else {
+					Serial.println("switch screens");
+					displayScreen = !displayScreen;
 				}
-				buttonOneTick = xTaskGetTickCount();
+
+				
 				
 			}
 			buttonOnePrev = buttonOneCurr;
 		}
 
 		//button 2
-		if(xTaskGetTickCount() >= buttonTwoTick + debounceDelay) {
+		if(xTaskGetTickCount() >= buttonTwoUpTick + debounceDelay) {
 			buttonTwoCurr = digitalRead(buttonTwoPin);
-			if(buttonTwoCurr && (buttonTwoCurr != buttonTwoPrev)) {
-				//button 1 pressed
-				Serial.println("button 2 pressed");
+			if(!buttonTwoCurr && (buttonTwoCurr != buttonTwoPrev)) {
+				//button 2 down
+				buttonTwoDownTick = xTaskGetTickCount();
+			} else if(buttonTwoCurr && (buttonTwoCurr != buttonTwoPrev)) {
+				//button 2 up
+				buttonTwoUpTick = xTaskGetTickCount();
+				size_t heldTicks = buttonTwoUpTick - buttonTwoDownTick;
+				Serial.print("button 2 pressed, held for "); Serial.println(pdTICKS_TO_MS(heldTicks));
+				
 				if(menuVisibleNodes.at(menuFocusedIndex) == &menuNodeBottom) {
 					menuNodePage++;
 					menuFocusedIndex = 0;
@@ -177,7 +199,7 @@ void taskInput(void* param) {
 					playingFile = SD.open(menuVisibleNodes.at(menuFocusedIndex)->path.data());
 				}
 
-				buttonTwoTick = xTaskGetTickCount();
+				
 				
 			}
 			buttonTwoPrev = buttonTwoCurr;
@@ -196,7 +218,6 @@ void taskInput(void* param) {
 				} else if(!rotaryBCurr) {
                     // Serial.println("rotary ccw");
                     rotaryInitDirection = 0;
-				    
 				}
 			// only rotate when rotary reaches next step
 			} else if(rotaryACurr && (rotaryACurr == rotaryBCurr)) {
@@ -211,29 +232,9 @@ void taskInput(void* param) {
                     if(menuFocusedIndex != 0) {
                         menuFocusedIndex--;
                         rotaryTick = xTaskGetTickCount();
-                    }
-				    
+                    }   
 				}
-				
 			}
-
-			// if(!rotaryACurr && (rotaryACurr != rotaryAPrev)) {
-			// 	if(rotaryBCurr) {
-			// 	    // Serial.println("rotary cw");
-            //         if(menuFocusedIndex != menuVisibleNodes.size() - 1) {
-            //             menuFocusedIndex++;
-            //             rotaryTick = xTaskGetTickCount();
-            //         }
-			// 	} else if(!rotaryBCurr) {
-            //         // Serial.println("rotary ccw");
-            //         if(menuFocusedIndex != 0) {
-            //             menuFocusedIndex--;
-            //             rotaryTick = xTaskGetTickCount();
-            //         }
-				    
-			// 	}
-				
-			// }
 
 			rotaryAPrev = rotaryACurr;
 			rotaryBPrev = rotaryBCurr;
@@ -256,6 +257,11 @@ void setup() {
 	AudioToolsLogger.begin(Serial, AudioToolsLogLevel::Info);
     SPI.begin(5, 21, 19, 4);
 
+	if(!SD.begin(SDselect)) {
+		Serial.println("Error during SD.");
+		return;
+	}
+
     //display 
     setupDisplay();
 
@@ -271,17 +277,15 @@ void setup() {
     root.addChild("playlists");
     root.addChild("settings");
 
+	libraryScan("/lib");
 
 	setVisibleNodes();
 
-	if(!SD.begin(SDselect)) {
-		Serial.println("Error during SD.");
-		return;
-	}
+
 
 	setupPlayer();
 
-	libraryScan("/lib");
+	
 
 	// playingFile = SD.open("/lib/BTS/ARIRANG/2.0.mp3", FILE_READ);
 
