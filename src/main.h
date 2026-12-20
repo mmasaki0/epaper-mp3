@@ -2,6 +2,8 @@
 
 #include <vector>
 #include <string>
+#include <map>
+#include <tuple>
 
 typedef enum {
     menuButton,
@@ -86,3 +88,6 @@ struct menuNode {
 
 extern std::vector<menuNode*> menuVisibleNodes;
 extern uint8_t menuFocusedIndex;
+
+extern int controlFocusedPosition[9][2];
+extern int controlFocusedIndex;

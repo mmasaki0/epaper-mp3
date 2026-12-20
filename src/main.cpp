@@ -5,7 +5,6 @@
 #include <AudioTools.h>
 #include <AudioTools/Concurrency/RTOS.h>
 
-
 #include "main.h"
 #include "display.h"
 #include "player.h"
@@ -19,7 +18,7 @@ uint8_t SDselect = 4;
 
 static TaskHandle_t taskHandleInput = NULL;
 
-uint8_t displayScreen = 0; // 0 == menu, 1 == player
+uint8_t displayScreen = 0; // 0 == menu, 1 == control
 
 menuNode root = menuNode("root");
 menuNode lib = menuNode("library");
@@ -32,6 +31,21 @@ menuNode menuNodeBottom = menuNode("↓");
 uint8_t menuFocusedIndex = 0;
 uint8_t menuNodePage = 0;
 uint8_t nodesPerPage = 16;
+
+int controlFocusedIndex = 0;
+int controlPosition[2] = {40, 300};
+//maps selection index to screen position
+	int controlFocusedPosition[9][2] = {
+	{controlPosition[0] + 32*2, controlPosition[1]},
+	{controlPosition[0] + 32*3, controlPosition[1]},
+	{controlPosition[0] + 32*4, controlPosition[1]},
+	{controlPosition[0] + 32*4, controlPosition[1] + 32},
+	{controlPosition[0] + 32*3, controlPosition[1] + 32},
+	{controlPosition[0] + 32*1, controlPosition[1] + 32},
+	{controlPosition[0] + 32*0, controlPosition[1] + 32},
+	{controlPosition[0] + 32*0, controlPosition[1]},
+	{controlPosition[0] + 32*1, controlPosition[1]},
+};
 
 std::vector<menuNode*> menuVisibleNodes(16);
 
@@ -155,6 +169,13 @@ void taskInput(void* param) {
 				} else {
 					Serial.println("switch screens");
 					displayScreen = !displayScreen;
+					if(displayScreen) {
+						char msg[16] = "CONTROL:FULL";
+						xQueueSend(queueDisplay, msg, 0);
+					} else {
+						char msg[16] = "MENU:FULL";
+						xQueueSend(queueDisplay, msg, 0);
+					}
 				}
 
 				
@@ -175,30 +196,34 @@ void taskInput(void* param) {
 				size_t heldTicks = buttonTwoUpTick - buttonTwoDownTick;
 				Serial.print("button 2 pressed, held for "); Serial.println(pdTICKS_TO_MS(heldTicks));
 				
-				if(menuVisibleNodes.at(menuFocusedIndex) == &menuNodeBottom) {
-					menuNodePage++;
-					menuFocusedIndex = 0;
-					setVisibleNodes();
-					char msg[16] = "MENU:FULL";
-            		xQueueSend(queueDisplay, msg, 0);
-				} else if(menuVisibleNodes.at(menuFocusedIndex) == &menuNodeTop) {
-					menuNodePage--;
-					menuFocusedIndex = 0;
-					setVisibleNodes();
-					char msg[16] = "MENU:PARTIAL";
-            		xQueueSend(queueDisplay, msg, 0);
-				} else if(menuVisibleNodes.at(menuFocusedIndex)->type == menuButton && menuVisibleNodes.at(menuFocusedIndex)->child){
-					menuNodeCurrent = menuVisibleNodes.at(menuFocusedIndex);
-					menuFocusedIndex = 0;
-					setVisibleNodes();
-					char msg[16] = "MENU:PARTIAL";
-            		xQueueSend(queueDisplay, msg, 0);
-				} else if(menuVisibleNodes.at(menuFocusedIndex)->type == menuSong) {
-					Serial.print("play "); Serial.println(menuVisibleNodes.at(menuFocusedIndex)->path.data());
-					if(playingFile) playingFile.close();
-					playingFile = SD.open(menuVisibleNodes.at(menuFocusedIndex)->path.data());
+				if(displayScreen == 0) {
+					//menu
+					if(menuVisibleNodes.at(menuFocusedIndex) == &menuNodeBottom) {
+						menuNodePage++;
+						menuFocusedIndex = 0;
+						setVisibleNodes();
+						char msg[16] = "MENU:FULL";
+						xQueueSend(queueDisplay, msg, 0);
+					} else if(menuVisibleNodes.at(menuFocusedIndex) == &menuNodeTop) {
+						menuNodePage--;
+						menuFocusedIndex = 0;
+						setVisibleNodes();
+						char msg[16] = "MENU:PARTIAL";
+						xQueueSend(queueDisplay, msg, 0);
+					} else if(menuVisibleNodes.at(menuFocusedIndex)->type == menuButton && menuVisibleNodes.at(menuFocusedIndex)->child){
+						menuNodeCurrent = menuVisibleNodes.at(menuFocusedIndex);
+						menuFocusedIndex = 0;
+						setVisibleNodes();
+						char msg[16] = "MENU:PARTIAL";
+						xQueueSend(queueDisplay, msg, 0);
+					} else if(menuVisibleNodes.at(menuFocusedIndex)->type == menuSong) {
+						Serial.print("play "); Serial.println(menuVisibleNodes.at(menuFocusedIndex)->path.data());
+						if(playingFile) playingFile.close();
+						playingFile = SD.open(menuVisibleNodes.at(menuFocusedIndex)->path.data());
+					}
+				} else if(displayScreen == 1) {
+					//control
 				}
-
 				
 				
 			}
@@ -223,16 +248,38 @@ void taskInput(void* param) {
 			} else if(rotaryACurr && (rotaryACurr == rotaryBCurr)) {
 				if(rotaryBCurr != rotaryBPrev && rotaryInitDirection) {
 				    // Serial.println("rotary cw");
-                    if(menuFocusedIndex != menuVisibleNodes.size() - 1) {
-                        menuFocusedIndex++;
-                        rotaryTick = xTaskGetTickCount();
-                    }
+					if(displayScreen == 0) {
+						if(menuFocusedIndex != menuVisibleNodes.size() - 1) {
+							menuFocusedIndex++;
+							rotaryTick = xTaskGetTickCount();
+						}
+
+					} else if(displayScreen == 1) {
+						if(controlFocusedIndex == 8) {
+							controlFocusedIndex = 0;
+						} else {
+							controlFocusedIndex++;
+						}
+						rotaryTick = xTaskGetTickCount();
+					}
+
+					
 				} else if(rotaryACurr != rotaryAPrev && !rotaryInitDirection) {
                     // Serial.println("rotary ccw");
-                    if(menuFocusedIndex != 0) {
-                        menuFocusedIndex--;
-                        rotaryTick = xTaskGetTickCount();
-                    }   
+					if(displayScreen == 0) {
+						if(menuFocusedIndex != 0) {
+							menuFocusedIndex--;
+							rotaryTick = xTaskGetTickCount();
+						}  
+
+					} else if(displayScreen == 1) {
+						if(controlFocusedIndex == 0) {
+							controlFocusedIndex = 8;
+						} else {
+							controlFocusedIndex--;
+						}
+						rotaryTick = xTaskGetTickCount();
+					} 
 				}
 			}
 
@@ -242,8 +289,22 @@ void taskInput(void* param) {
 
         // only update screen if displaySendDelay amount of time passed and rotary spun since last update
         if(xTaskGetTickCount() >= displaySendTick + displaySendDelay && rotaryTick > displaySendTick) {
-            char msg[16] = "MENU:PARTIAL";
-            xQueueSend(queueDisplay, msg, 0);
+			switch(displayScreen) {
+				case 0: {
+					char msg[16] = "MENU:PARTIAL";
+					xQueueSend(queueDisplay, msg, 0);
+					break;
+				}
+				case 1: {
+					char msg[16] = "CONTROL:PARTIAL";
+					xQueueSend(queueDisplay, msg, 0);
+					break;
+				}
+				default: {
+					break;
+				}
+			} 
+			
             displaySendTick = xTaskGetTickCount();
         }
 
@@ -273,21 +334,15 @@ void setup() {
 	pinMode(rotaryBPin, INPUT_PULLUP);
     xTaskCreatePinnedToCore(taskInput, "taskInput", 1024*3, NULL, 12, &taskHandleInput, 0);
 
+	//menu nodes and library
     root.addChild(&lib);
     root.addChild("playlists");
     root.addChild("settings");
-
 	libraryScan("/lib");
 
 	setVisibleNodes();
 
-
-
 	setupPlayer();
-
-	
-
-	// playingFile = SD.open("/lib/BTS/ARIRANG/2.0.mp3", FILE_READ);
 
     char msg[16] = "MENU:FULL";
     xQueueSend(queueDisplay, msg, 0);

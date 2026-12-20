@@ -6,6 +6,8 @@
 #include "AudioTools/CoreAudio/ResampleStream.h"
 #include "esp_avrc_api.h"
 
+
+
 File playingFile;
 
 Pipeline pipeline;
@@ -77,13 +79,13 @@ void setupPlayer() {
     pipeline.setOutput(streamProcessed);
     pipeline.begin();
     
-    // a2dp_source.set_auto_reconnect(true);
+    a2dp_source.set_auto_reconnect(true);
     a2dp_source.set_volume(64);
     a2dp_source.set_data_callback(a2dpAudioCallback);
     // a2dp_source.set_avrc_passthru_command_callback(avrcCallback);
         
-    // a2dp_source.start("hachiware - Find My");
-    a2dp_source.start("SRS-X11");
+    a2dp_source.start("hachiware - Find My");
+    // a2dp_source.start("SRS-X11");
 
     while(!a2dp_source.is_connected()) {
         Serial.print(".");

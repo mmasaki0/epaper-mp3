@@ -3,6 +3,7 @@
 #include "unifont_latincjk.h"
 
 #include "main.h"
+#include "bitmaps.h"
 
 GxEPD2_BW<GxEPD2_370_GDEY037T03, GxEPD2_370_GDEY037T03::HEIGHT> display(GxEPD2_370_GDEY037T03(32, 33, 27, 37));
 U8G2_FOR_ADAFRUIT_GFX u8g2;
@@ -55,6 +56,28 @@ void taskDisplay(void *param) {
                         }
                     }
                     
+                } while(display.nextPage());
+
+                refreshCounter++;
+                refreshTick = xTaskGetTickCount();
+            } else if(strncmp(msg, "CONTROL:FULL", 13) == 0) {
+                display.setFullWindow();
+                display.firstPage();
+                do {
+                    display.fillScreen(colorBack);
+                    display.drawXBitmap(40, 300, bitmap::control, 160, 64, colorFront);     
+                    display.drawRect(controlFocusedPosition[controlFocusedIndex][0], controlFocusedPosition[controlFocusedIndex][1], 32, 32, colorFront);
+                } while(display.nextPage());
+
+                refreshCounter = 0;
+                refreshTick = xTaskGetTickCount();
+            } else if(strncmp(msg, "CONTROL:PARTIAL", 16) == 0) {
+                display.setPartialWindow(0, 0, display.width(), display.height());
+                display.firstPage();
+                do {
+                    display.fillScreen(colorBack);
+                    display.drawXBitmap(40, 300, bitmap::control, 160, 64, colorFront);     
+                    display.drawRect(controlFocusedPosition[controlFocusedIndex][0], controlFocusedPosition[controlFocusedIndex][1], 32, 32, colorFront);
                 } while(display.nextPage());
 
                 refreshCounter++;
