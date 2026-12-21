@@ -11,6 +11,9 @@ U8G2_FOR_ADAFRUIT_GFX u8g2;
 uint16_t colorFront = GxEPD_BLACK;
 uint16_t colorBack = GxEPD_WHITE;
 
+int refreshLimit = 20;
+int refreshTime = 5000;
+
 static TaskHandle_t taskHandleDisplay = NULL;
 QueueHandle_t queueDisplay;
 
@@ -84,8 +87,7 @@ void taskDisplay(void *param) {
                 refreshTick = xTaskGetTickCount();
             }
         } else {
-            if(refreshCounter >= 20 && xTaskGetTickCount() > refreshTick + 5000) {
-                // more than 20 previous refreshes and in downtime
+            if(refreshCounter >= refreshLimit && xTaskGetTickCount() > refreshTick + refreshTime) {
                 display.setFullWindow();
                 display.refresh();
                 

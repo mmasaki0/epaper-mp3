@@ -170,10 +170,10 @@ void taskInput(void* param) {
 					Serial.println("switch screens");
 					displayScreen = !displayScreen;
 					if(displayScreen) {
-						char msg[16] = "CONTROL:FULL";
+						char msg[16] = "CONTROL:PARTIAL";
 						xQueueSend(queueDisplay, msg, 0);
 					} else {
-						char msg[16] = "MENU:FULL";
+						char msg[16] = "MENU:PARTIAL";
 						xQueueSend(queueDisplay, msg, 0);
 					}
 				}
@@ -220,9 +220,14 @@ void taskInput(void* param) {
 						Serial.print("play "); Serial.println(menuVisibleNodes.at(menuFocusedIndex)->path.data());
 						if(playingFile) playingFile.close();
 						playingFile = SD.open(menuVisibleNodes.at(menuFocusedIndex)->path.data());
+						playing = true;
 					}
 				} else if(displayScreen == 1) {
 					//control
+					if(controlFocusedIndex == 0) {
+						// play pause
+						playing = !playing;
+					}
 				}
 				
 				
@@ -344,7 +349,7 @@ void setup() {
 
 	setupPlayer();
 
-    char msg[16] = "MENU:FULL";
+    char msg[16] = "MENU:PARTIAL";
     xQueueSend(queueDisplay, msg, 0);
 }
 

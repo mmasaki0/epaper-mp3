@@ -14,6 +14,7 @@ Pipeline pipeline;
 const int bufferProcessedSize = 1024 * 16;
 BufferRTOS<uint8_t> bufferProcessed(0);
 QueueStream<uint8_t> streamProcessed(bufferProcessed);
+
 MP3DecoderHelix helix;
 EncodedAudioStream decoder(&helix);
 ResampleStream resampler;
@@ -23,6 +24,7 @@ StreamCopy copySongToPipeline(pipeline, playingFile, 1024*6);
 static TaskHandle_t taskHandleAudio = NULL;
 static TaskHandle_t taskHandleAudioControl = NULL;
 
+bool playing = false;
 
 SemaphoreHandle_t mutexCurrentFile;
 
@@ -46,7 +48,7 @@ IRAM_ATTR void taskAudio(void *param) {
     while(1) {
         // if(playing) {
             // if(xSemaphoreTake(mutexCurrentFile, portMAX_DELAY) == pdTRUE) {
-            if(playingFile) {
+            if(playingFile && playing) {
                 copySongToPipeline.copy();
             }
                 
