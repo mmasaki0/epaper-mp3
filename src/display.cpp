@@ -113,5 +113,11 @@ void setupDisplay() {
     u8g2.setFontMode(1);
     u8g2.setForegroundColor(colorFront);
     display.setTextWrap(false);
+
+    display.firstPage();
+    do {
+        display.fillScreen(colorBack);
+    } while(display.nextPage());
+    
 }
 

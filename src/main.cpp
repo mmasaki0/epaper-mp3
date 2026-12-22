@@ -226,6 +226,24 @@ void taskInput(void* param) {
 					if(controlFocusedIndex == 0) {
 						// play pause
 						playing = !playing;
+					} else if(controlFocusedIndex == 3) {
+						//volume up
+						int newVolume = a2dp_source.get_volume() + 8;
+						if(newVolume > 127) {
+							a2dp_source.set_volume(127);
+						} else {
+							a2dp_source.set_volume(newVolume);
+						}
+						Serial.println(a2dp_source.get_volume());
+					} else if(controlFocusedIndex == 4) {
+						//volume down
+						int newVolume = a2dp_source.get_volume() - 8;
+						if(newVolume < 0) {
+							a2dp_source.set_volume(0);
+						} else {
+							a2dp_source.set_volume(newVolume);
+						}
+						Serial.println(a2dp_source.get_volume());
 					}
 				}
 				
@@ -346,10 +364,12 @@ void setup() {
 
 	setVisibleNodes();
 
+	char msg[16] = "MENU:PARTIAL";
+    xQueueSend(queueDisplay, msg, 0);
+
 	setupPlayer();
 
-    char msg[16] = "MENU:PARTIAL";
-    xQueueSend(queueDisplay, msg, 0);
+
 }
 
 void loop() {
