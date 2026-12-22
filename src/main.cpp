@@ -218,8 +218,7 @@ void taskInput(void* param) {
 						xQueueSend(queueDisplay, msg, 0);
 					} else if(menuVisibleNodes.at(menuFocusedIndex)->type == menuSong) {
 						Serial.print("play "); Serial.println(menuVisibleNodes.at(menuFocusedIndex)->path.data());
-						if(playingFile) playingFile.close();
-						playingFile = SD.open(menuVisibleNodes.at(menuFocusedIndex)->path.data());
+						changePlayingFile(menuVisibleNodes.at(menuFocusedIndex)->path.data());
 						playing = true;
 					}
 				} else if(displayScreen == 1) {
